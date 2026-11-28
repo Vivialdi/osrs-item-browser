@@ -4,6 +4,7 @@ import com.osr.jei.drops.DropSort;
 import com.osr.jei.ironman.IronmanMode;
 import com.osr.jei.map.PinSize;
 import com.osr.jei.search.SearchCriteria;
+import com.osr.jei.sources.ClosestAction;
 import com.osr.jei.ui.DefaultOpen;
 import com.osr.jei.ui.FontFamilyChoice;
 import com.osr.jei.ui.FontStyleChoice;
@@ -45,6 +46,8 @@ public class ConfigDefaultsTest {
         assertEquals(PinSize.MEDIUM, config.pinSize());
         assertEquals(16, config.pinSize().pixels());
         assertTrue(config.clearPinsOnSwitch());
+        assertEquals(ClosestAction.HIGHLIGHT, config.closestAction());
+        assertEquals(10, config.closestCombatMargin());
         assertTrue(config.showHighAlch());
         assertEquals(new Color(255, 105, 180), config.mapPinColor());
         assertFalse(config.openTradingByDefault());

@@ -103,6 +103,36 @@ public class MapMarkers {
         return cached != null && cached.isEmpty();
     }
 
+    /** Pins already parsed for this title. Empty when that page has not been loaded. */
+    public List<MapPins.Pin> remembered(String title) {
+        if (title == null || title.trim().isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        String key = title.trim().toLowerCase(java.util.Locale.ROOT);
+        List<MapPins.Pin> cached = pins.get(key, System.currentTimeMillis());
+        if (cached == null || cached.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        return cached;
+    }
+
+    /**
+     * Places pins this client already has. Does not fetch a wiki page.
+     * {@code status} runs on the EDT with "pinned" or "none".
+     */
+    public void showKnown(String title, List<MapPins.Pin> known, Consumer<String> status) {
+        if (known == null || known.isEmpty()) {
+            report(status, "none");
+            return;
+        }
+        String name = title == null ? "" : title.trim();
+        if (!name.isEmpty()) {
+            pins.put(name.toLowerCase(java.util.Locale.ROOT), new ArrayList<>(known), System.currentTimeMillis());
+        }
+        int id = requestId.incrementAndGet();
+        place(name.isEmpty() ? "Closest" : name, known, status, id);
+    }
+
     /**
      * Loads coordinates for one page title and replaces the previous pins.
      * {@code status} runs on the EDT with "pinned", "none", or "failed".

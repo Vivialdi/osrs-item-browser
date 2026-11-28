@@ -126,7 +126,7 @@ public final class ShopTableParser {
                 stock = Html.sortNumber(cells.get(stockCol), ShopEntry.UNKNOWN);
             }
 
-            shops.add(new ShopEntry(cleanName(shopName), price, stock, currency, sells));
+            shops.add(new ShopEntry(cleanName(shopName), price, stock, currency, sells, membersOf(row)));
         }
         return shops;
     }
@@ -175,6 +175,20 @@ public final class ShopTableParser {
             trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
         }
         return trimmed;
+    }
+
+    static Boolean membersOf(String row) {
+        if (row == null || row.isEmpty()) {
+            return null;
+        }
+        String lower = row.toLowerCase(Locale.ROOT);
+        if (lower.contains("free-to-play")) {
+            return Boolean.FALSE;
+        }
+        if (lower.contains("alt=\"members\"") || lower.contains("title=\"members\"")) {
+            return Boolean.TRUE;
+        }
+        return null;
     }
 
     static boolean isStockHeader(String headerLower) {

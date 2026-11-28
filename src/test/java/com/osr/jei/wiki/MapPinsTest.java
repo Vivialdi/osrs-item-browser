@@ -51,7 +51,12 @@ public class MapPinsTest {
         assertFalse(info.mapped);
         assertEquals("Wizards' Tower", info.locations.get(0));
         String placed = bare + "\n{{LocLine|location=[[Wizards' Tower]] basement|plane=0|x:3109,y:9558}}";
-        assertTrue(MonsterParser.parse("Wizard", placed).get().mapped);
+        MonsterInfo placedInfo = MonsterParser.parse("Wizard", placed).get();
+        assertTrue(placedInfo.mapped);
+        assertEquals(1, placedInfo.pins.size());
+        assertEquals(3109, placedInfo.pins.get(0).x);
+        assertEquals(9558, placedInfo.pins.get(0).y);
+        assertTrue(info.pins.isEmpty());
     }
 
     @Test

@@ -14,6 +14,7 @@ public final class SectionState {
     public static final String SHOPS = "shops";
     public static final String USED_IN = "usedIn";
     public static final String DROPS = "drops";
+    public static final String SPAWNS = "spawns";
     public static final String CRAFTING = "crafting";
     public static final String LOCATIONS = "locations";
     public static final String TRADING = "trading";
