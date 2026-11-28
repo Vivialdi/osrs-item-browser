@@ -62,6 +62,11 @@ public class PlayerProgress {
         return snapshot;
     }
 
+    /** Official quest names, keyed by {@link QuestNames#normalize}. Safe to read off the client thread. */
+    public Map<String, String> questIndex() {
+        return officialByKey;
+    }
+
     public Mark skill(String name, int level, boolean judge) {
         return RequirementJudge.skill(name, level, snapshot, judge);
     }

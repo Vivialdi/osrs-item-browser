@@ -24,8 +24,9 @@ public final class MonsterParser {
         if (locations.isEmpty() && combat == 0) {
             return Optional.empty();
         }
-        boolean mapped = !MapPins.parse(wikitext).isEmpty();
-        return Optional.of(new MonsterInfo(monsterName, combat, locations, mapped));
+        List<MapPins.Pin> pins = MapPins.parse(wikitext);
+        boolean mapped = !pins.isEmpty();
+        return Optional.of(new MonsterInfo(monsterName, combat, locations, mapped, pins));
     }
 
     static int parseCombatLevel(String wikitext) {

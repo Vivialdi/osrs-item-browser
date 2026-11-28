@@ -54,7 +54,7 @@ import java.util.Map;
 @Slf4j
 @PluginDescriptor(
     name = "Item Browser",
-    description = "Browse items, drop tables, shop prices, and sources",
+    description = "Find where to get any item (drops, shops, ground spawns) and what you can make with it, with GE limits, equipment stats and map pins.",
     tags = {"item", "drops", "wiki", "browser", "search", "recipe"}
 )
 public class JEIPlugin extends Plugin {
@@ -146,6 +146,7 @@ public class JEIPlugin extends Plugin {
         if (!panel.isClosed()) {
             progress.readQuestsIfDirty();
             panel.nudgeMap();
+            panel.tickClosest();
         }
     }
 

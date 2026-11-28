@@ -20,7 +20,7 @@ Item detail
 </table>
 
 - **Search and filters.** Type at least two characters. Filter by tradeable, members, equipable, and gear slot. Filters use the game cache. An empty or unmatched search says what was wrong. Favourites and the last viewed items stay in the sidebar.
-- **Item detail pane.** Click a result to open the item. Sections start collapsed: Crafting, Shop sources, Dropped by, Used to craft, and equipment. Each header is one line with a count or a short summary. The drop header is the count, such as `Dropped by (59)`. Drag the divider to give the detail pane more or less of the sidebar.
+- **Item detail pane.** Click a result to open the item. Sections start collapsed: Crafting, Shop sources, Dropped by, Ground spawns, Used to craft, and equipment. Each header is one line with a count or a short summary. The drop header is the count, such as `Dropped by (59)`. Drag the divider to give the detail pane more or less of the sidebar.
 
 - **Crafting tree and base materials.** A recipe shows the skill, level, facility, and experience. An ingredient that is itself crafted has an arrow. Rune essence, ores, logs, raw fish, herbs, shop stock, monster drops, and items gathered by Mining, Woodcutting, Fishing, Hunter, or Farming stay as leaves. One **Base materials** summary at the bottom lists what that recipe still needs. A requirement you do not meet is marked on the recipe line.
 
@@ -52,7 +52,11 @@ Monster locations, combat level, wiki link, and Show on map
 </tr>
 </table>
 
-- **Shops.** Shop name, price, and stock. The name opens the wiki page. **Show on map** is offered when the page has coordinates. The collapsed header includes the cheapest price.
+TODO: Replace `docs/images/monster-locations.png` with a capture that includes Ground spawns and Closest. See `docs/MEDIA.md`.
+
+- **Shops.** Shop name, price, and stock. The name opens the wiki page. **Show on map** is offered when the page has coordinates. The collapsed header includes the cheapest price. A row is hidden only when stock is 0.
+- **Ground spawns.** Location, members, and count come from the item page that is already open. **Show on map** uses those coordinates. The section stays hidden when the page lists no ground spawns.
+- **Closest.** Shop sources, Dropped by, and Ground spawns each have **Closest** and **Clear**. Closest uses your position. It skips a members place on a free world, a monster above your combat level plus the combat margin, and a stated quest or skill when the client shows that requirement is unmet. A check the client cannot read stays allowed, with a short note. **Highlight** drops the world map pin, centres the map, and sets a hint arrow. **Path** asks the Shortest Path plugin on that click. **Highlight and path** does both. The hint arrow clears when you arrive, switch items, or press **Clear**.
 - **Used to craft.** Lists items that use the open item as an ingredient, each as its own product. Iron dagger shows Iron dagger(p), Iron dagger(p+), and Iron dagger(p++). The Crafting section shows the recipes that produce the open item.
 
 <table>
@@ -75,7 +79,7 @@ Used to craft
 Trading details: instant sell, margin, the 4-hour total, and alch profit.
 
 - **Owned counts.** Inventory and worn gear count immediately. The bank is included after you open it on that account. Until you open your bank, counts read "bank not checked".
-- **Map pins.** **Show on map** places a pin for that shop or monster. Open the world map to see it. The pinned row says to open the world map. The latest pin is the one that stays. **Map pin color** defaults to hot pink, **Pin size** defaults to Medium, and the outline stays dark. Switching items removes the pins when **Clear pins on item switch** is on.
+- **Map pins.** **Show on map** places a pin for that shop, monster, or ground spawn. Open the world map to see it. The pinned row says to open the world map. The latest pin is the one that stays. **Map pin color** defaults to hot pink, **Pin size** defaults to Medium, and the outline stays dark. Switching items removes the pins when **Clear pins on item switch** is on.
 
 <img src="docs/images/map-pins.png" width="308" alt="World map pins">
 
@@ -92,7 +96,7 @@ Ironman mode can list shops, drops, and crafting before Grand Exchange info. Aut
 2. Open the sidebar. The button tooltip is **Item Browser**.
 3. Type in the search box and set any filters. Results are icons.
 4. Click an item, or right-click an in-game item and choose **Item Browser Lookup**.
-5. Open a section header for the full list. Click an ingredient arrow for the next crafting step. Use **Show on map** when you want a pin, then open the world map yourself.
+5. Open a section header for the full list. Click an ingredient arrow for the next crafting step. Use **Show on map** or **Closest** when you want a pin, then open the world map yourself.
 
 `IN_GAME_TEST_CHECKLIST.md` is the click-through for a logged-in client.
 
@@ -146,6 +150,8 @@ Settings: default open sections, map, and lookup
 | Map | Map pin color | Hot pink |
 | Map | Pin size | Medium |
 | Map | Clear pins on item switch | On |
+| Map | Closest | Highlight |
+| Map | Closest combat margin | 10 |
 | Lookup | Right-click lookup | On |
 
 **GE prices** warns that it sends your IP address to a server RuneLite does not control. The sidebar filters and the config choices stay in step with each other. **Max recent items** is 6, 12, 18, 24, 30, or 36 icons. **Show recent items** hides the Recent row and stops adding to it. The saved list stays. **Clear** on the Recent header removes that list. **Show animation items** and **Show task carry items** leave cutscene props and Sailing courier crates out of search. Favourites and Recent still list every saved item.
@@ -160,7 +166,7 @@ Wiki pages and Grand Exchange prices use RuneLite's injected OkHttp client and G
 
 | What | Where | When | Cache |
 | --- | --- | --- | --- |
-| Item page (recipes, drops, shops, equipment, requirements) | `https://oldschool.runescape.wiki/api.php` with `action=parse`, `prop=wikitext\|text`, `redirects=true`, `maxlag=5` | Opening an item | 48 pages, 30 minutes |
+| Item page (recipes, drops, shops, ground spawns, equipment, requirements) | `https://oldschool.runescape.wiki/api.php` with `action=parse`, `prop=wikitext\|text`, `redirects=true`, `maxlag=5` | Opening an item | 48 pages, 30 minutes |
 | Monster or map wikitext | Same API with `prop=wikitext` only | Opening a monster, or **Show on map** when that page is not already loaded | 48 pages, 30 minutes |
 | GE prices | `https://prices.runescape.wiki/api/v1/osrs/latest` | While **GE prices** is on, then again after 7 minutes, or when you press **Retry prices** | One snapshot for every item |
 | Buy limits | `https://prices.runescape.wiki/api/v1/osrs/mapping` | While **GE prices** is on, then again after 24 hours, or from **Retry prices** | One list |

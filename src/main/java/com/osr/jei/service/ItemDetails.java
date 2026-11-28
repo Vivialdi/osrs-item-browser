@@ -2,6 +2,7 @@ package com.osr.jei.service;
 
 import com.osr.jei.model.DropEntry;
 import com.osr.jei.model.EquipmentStats;
+import com.osr.jei.model.GroundSpawn;
 import com.osr.jei.model.RecipeInfo;
 import com.osr.jei.model.ShopEntry;
 import com.osr.jei.requirements.ItemRequirements;
@@ -13,6 +14,7 @@ import com.osr.jei.wiki.PageContent;
 import com.osr.jei.wiki.RecipeParser;
 import com.osr.jei.wiki.RecipeUses;
 import com.osr.jei.wiki.ShopTableParser;
+import com.osr.jei.wiki.SpawnTableParser;
 
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +38,7 @@ public final class ItemDetails {
     public final double weight;
     public final List<ShopEntry> shops;
     public final List<DropEntry> drops;
+    public final List<GroundSpawn> spawns;
     public final List<String> products;
     public final ItemRequirements requirements;
     /** True when the wiki confirmed it has no page for this name. */
@@ -85,6 +88,20 @@ public final class ItemDetails {
         ItemRequirements requirements,
         boolean missing
     ) {
+        this(recipes, stats, weight, shops, drops, products, requirements, missing, Collections.<GroundSpawn>emptyList());
+    }
+
+    public ItemDetails(
+        List<RecipeInfo> recipes,
+        Optional<EquipmentStats> stats,
+        double weight,
+        List<ShopEntry> shops,
+        List<DropEntry> drops,
+        List<String> products,
+        ItemRequirements requirements,
+        boolean missing,
+        List<GroundSpawn> spawns
+    ) {
         this.recipes = recipes;
         this.stats = stats;
         this.weight = weight;
@@ -93,6 +110,9 @@ public final class ItemDetails {
         this.products = products;
         this.requirements = requirements == null ? ItemRequirements.NONE : requirements;
         this.missing = missing;
+        this.spawns = spawns == null
+            ? Collections.<GroundSpawn>emptyList()
+            : Collections.unmodifiableList(new java.util.ArrayList<GroundSpawn>(spawns));
     }
 
     public static ItemDetails from(PageContent page) {
@@ -110,6 +130,7 @@ public final class ItemDetails {
         }
         String shopsHtml = shopSection(page.html);
         String sourcesHtml = firstSection(page.html, "Item_sources", "Sources", "Drop_sources", "Drops");
+        String spawnsHtml = firstSection(page.html, "Item_spawns", "Spawns");
         String productsHtml = firstSection(page.html, "Products", "Uses", "Items_created", "Created_from");
         RecipeUses.Split uses = RecipeUses.split(
             RecipeParser.parseAll(page.wikitext),
@@ -122,7 +143,9 @@ public final class ItemDetails {
             ShopTableParser.parse(shopsHtml),
             DropTableParser.parse(sourcesHtml),
             RecipeUses.mergeProducts(UsedInService.parseProductsTable(productsHtml), uses.otherProducts),
-            RequirementParser.parse(page.wikitext)
+            RequirementParser.parse(page.wikitext),
+            false,
+            SpawnTableParser.parse(spawnsHtml)
         );
     }
 

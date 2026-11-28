@@ -17,14 +17,15 @@ public final class DetailLayout {
     public static final String SHOPS = "shops";
     public static final String USED_IN = "usedIn";
     public static final String DROPS = "drops";
+    public static final String SPAWNS = "spawns";
     public static final String CRAFTING = "crafting";
 
     private static final List<String> STANDARD = Collections.unmodifiableList(Arrays.asList(
-        GE, EQUIPMENT, SHOPS, USED_IN, DROPS, CRAFTING
+        GE, EQUIPMENT, SHOPS, USED_IN, DROPS, SPAWNS, CRAFTING
     ));
 
     private static final List<String> IRONMAN = Collections.unmodifiableList(Arrays.asList(
-        SHOPS, DROPS, CRAFTING, EQUIPMENT, USED_IN, GE
+        SHOPS, DROPS, SPAWNS, CRAFTING, EQUIPMENT, USED_IN, GE
     ));
 
     private DetailLayout() {

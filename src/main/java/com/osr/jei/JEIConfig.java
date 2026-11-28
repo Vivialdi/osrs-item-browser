@@ -6,6 +6,7 @@ import com.osr.jei.map.PinSize;
 import com.osr.jei.search.SearchCriteria;
 import com.osr.jei.ui.FontFamilyChoice;
 import com.osr.jei.ui.FontStyleChoice;
+import com.osr.jei.sources.ClosestAction;
 import com.osr.jei.ui.RecentLimit;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -339,6 +340,29 @@ public interface JEIConfig extends Config {
     )
     default boolean clearPinsOnSwitch() {
         return true;
+    }
+
+    @ConfigItem(
+        keyName = "closestAction",
+        name = "Closest",
+        description = "Closest marks the nearest loaded shop, drop, or ground spawn. Highlight uses the world map and a hint arrow. Path uses Shortest Path when that plugin is installed.",
+        section = "map",
+        position = 3
+    )
+    default ClosestAction closestAction() {
+        return ClosestAction.HIGHLIGHT;
+    }
+
+    @ConfigItem(
+        keyName = "closestCombatMargin",
+        name = "Closest combat margin",
+        description = "Skip a monster this many levels above your combat level. A monster at your level plus this margin stays available.",
+        section = "map",
+        position = 4
+    )
+    @Range(min = 0, max = 50)
+    default int closestCombatMargin() {
+        return 10;
     }
 
     @ConfigItem(

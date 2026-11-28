@@ -11,6 +11,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ShopAndPageParseTest {
@@ -64,6 +65,7 @@ public class ShopAndPageParseTest {
         assertEquals(2, shantay.price);
         assertEquals("gp", shantay.currency);
         assertTrue(shantay.sells);
+        assertNull(shantay.members);
 
         ShopEntry guild = shops.get(1);
         assertEquals(10, guild.stock);
@@ -120,5 +122,18 @@ public class ShopAndPageParseTest {
         assertTrue(sources.contains("Goblin"));
         assertTrue(sources.contains("Shantay Pass Shop"));
         assertFalse(sources.contains("later"));
+    }
+
+    @Test
+    public void membersIconIsStoredAndFreeToPlayIsNot() {
+        String html = "<table class=\"wikitable store-locations-list\"><tr>"
+            + "<th>Seller</th><th>Number in stock</th><th>Price sold at</th><th>Members</th></tr>"
+            + "<tr><td>Bob's Axes</td><td>5</td><td>1</td><td><img alt=\"Free-to-play\" title=\"Free-to-play\"></td></tr>"
+            + "<tr><td>Member Shop</td><td>2</td><td>10</td><td><img alt=\"Members\" title=\"Members\"></td></tr>"
+            + "</table>";
+        List<ShopEntry> shops = ShopTableParser.parse(html);
+        assertEquals(2, shops.size());
+        assertEquals(Boolean.FALSE, shops.get(0).members);
+        assertEquals(Boolean.TRUE, shops.get(1).members);
     }
 }

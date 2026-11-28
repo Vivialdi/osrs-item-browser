@@ -14,9 +14,16 @@ import com.osr.jei.ironman.IronmanAccounts;
 import com.osr.jei.ironman.TradeCopy;
 import com.osr.jei.model.DropEntry;
 import com.osr.jei.model.EquipmentStats;
+import com.osr.jei.model.GroundSpawn;
 import com.osr.jei.model.MonsterInfo;
 import com.osr.jei.model.SearchItem;
 import com.osr.jei.model.ShopEntry;
+import com.osr.jei.sources.ClosestAction;
+import com.osr.jei.sources.ClosestGuide;
+import com.osr.jei.sources.ClosestPick;
+import com.osr.jei.sources.ClosestPicker;
+import com.osr.jei.sources.PlayerFacts;
+import com.osr.jei.sources.SourcePlace;
 import com.osr.jei.requirements.ItemRequirements;
 import com.osr.jei.requirements.Mark;
 import com.osr.jei.requirements.PlayerProgress;
@@ -65,12 +72,14 @@ import com.osr.jei.ui.UiStyle;
 import com.osr.jei.ui.WrappingButton;
 import com.osr.jei.ui.WrappingLabel;
 import com.osr.jei.wiki.LocationNames;
+import com.osr.jei.wiki.MapPins;
 import com.osr.jei.wiki.RequestCancelledException;
 import com.osr.jei.wiki.WikiHttp;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.EquipmentInventorySlot;
 import net.runelite.api.GameState;
 import net.runelite.api.ItemComposition;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemStats;
@@ -171,6 +180,7 @@ public class JEIPanel extends PluginPanel {
     @Inject private WikiHttp wikiHttp;
     @Inject private PlayerProgress progress;
     @Inject private MapMarkers mapMarkers;
+    @Inject private ClosestGuide closestGuide;
 
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(daemon("jei-schedule"));
     private final ExecutorService searchExecutor = Executors.newSingleThreadExecutor(daemon("jei-search"));
@@ -245,6 +255,9 @@ public class JEIPanel extends PluginPanel {
     private JPanel usedInContent;
     private CollapsibleSection dropsSection;
     private JPanel dropsContent;
+    private CollapsibleSection spawnsSection;
+    private JPanel spawnsContent;
+    private final List<WrappingLabel> closestNotes = new ArrayList<>();
     private final SectionState sectionState = new SectionState();
     /** True while a section header is opening, so that refresh does not start a wiki fetch. */
     private boolean fillingSection;
@@ -300,6 +313,9 @@ public class JEIPanel extends PluginPanel {
             return;
         }
         initStarted = true;
+        if (closestGuide != null) {
+            closestGuide.onCleared(this::hideClosestNotes);
+        }
         style = panelStyle();
         setLayout(new BorderLayout(0, 4));
         setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -419,6 +435,9 @@ public class JEIPanel extends PluginPanel {
         pinnedMapLabel = null;
         if (mapMarkers != null) {
             mapMarkers.clear();
+        }
+        if (closestGuide != null) {
+            closestGuide.clear();
         }
         searchExecutor.shutdownNow();
         scheduler.shutdownNow();
@@ -895,6 +914,13 @@ public class JEIPanel extends PluginPanel {
                 populateDrops(shownDetails.drops);
             }
         });
+        spawnsSection = collapsible(SectionState.SPAWNS);
+        spawnsContent = spawnsSection.body();
+        spawnsSection.setOnToggle(() -> {
+            if (shownDetails != null) {
+                populateSpawns(shownDetails.spawns);
+            }
+        });
 
         wikiButton = linkButton("Open Wiki page", "button");
         wikiButton.setForeground(LINK);
@@ -957,6 +983,8 @@ public class JEIPanel extends PluginPanel {
                 return usedInSection;
             case DetailLayout.DROPS:
                 return dropsSection;
+            case DetailLayout.SPAWNS:
+                return spawnsSection;
             case DetailLayout.CRAFTING:
                 return recipeSection;
             default:
@@ -1265,6 +1293,9 @@ public class JEIPanel extends PluginPanel {
 
     private void resetItemExpansions() {
         monsterGeneration.incrementAndGet();
+        if (closestGuide != null) {
+            closestGuide.clear();
+        }
         pinnedMapLabel = null;
         openMonsters.clear();
         locationViews.clear();
@@ -1278,7 +1309,7 @@ public class JEIPanel extends PluginPanel {
 
     private void syncSections() {
         CollapsibleSection[] sections = new CollapsibleSection[] {
-            tradingSection, equipmentSection, shopsSection, usedInSection, dropsSection, recipeSection
+            tradingSection, equipmentSection, shopsSection, usedInSection, dropsSection, spawnsSection, recipeSection
         };
         for (CollapsibleSection section : sections) {
             if (section != null) {
@@ -1468,6 +1499,7 @@ public class JEIPanel extends PluginPanel {
         }
         SearchItem item = shownItem;
         ItemDetails details = shownDetails;
+        closestNotes.clear();
         paintItemHeader(item, details.weight);
         long geBuy = updateTradeLines(item);
         if (details.missing) {
@@ -1489,6 +1521,7 @@ public class JEIPanel extends PluginPanel {
         populateRecipes(details.recipes);
         populateUsedIn(details.products);
         populateDrops(details.drops);
+        populateSpawns(details.spawns);
         fillEmptyNotes(details);
         detailPanel.revalidate();
         detailPanel.repaint();
@@ -1707,6 +1740,9 @@ public class JEIPanel extends PluginPanel {
         recipeSection.setVisible(false);
         usedInSection.setVisible(false);
         dropsSection.setVisible(false);
+        if (spawnsSection != null) {
+            spawnsSection.setVisible(false);
+        }
     }
 
     private void fillEmptyNotes(ItemDetails details) {
@@ -2144,6 +2180,8 @@ public class JEIPanel extends PluginPanel {
         if (!shopsSection.isExpanded()) {
             return;
         }
+        shopsContent.add(closestControl(DetailLayout.SHOPS));
+        shopsContent.add(Box.createRigidArea(new Dimension(0, 4)));
         for (ShopEntry shop : visible) {
             TradeCopy.ShopLine line = TradeCopy.shop(ironmanActive, shop, geBuy);
             String shopName = shop.shopName;
@@ -2417,6 +2455,8 @@ public class JEIPanel extends PluginPanel {
         if (!dropsSection.isExpanded()) {
             return;
         }
+        dropsContent.add(closestControl(DetailLayout.DROPS));
+        dropsContent.add(Box.createRigidArea(new Dimension(0, 4)));
         dropsContent.add(dropSortControl());
         dropsContent.add(Box.createRigidArea(new Dimension(0, 4)));
         DropSort sort = config.dropSort() == null ? DropSort.RATE : config.dropSort();
@@ -2763,6 +2803,13 @@ public class JEIPanel extends PluginPanel {
             label.setHtml("\u2316 Could not load the map pin");
         } else {
             label.setHtml(ShopRows.MAP_PINNED);
+        }
+    }
+
+    /** Client thread, once per game tick. Clears a hint arrow when the player arrives. */
+    public void tickClosest() {
+        if (!closed && closestGuide != null) {
+            closestGuide.onTick();
         }
     }
 
@@ -3335,6 +3382,360 @@ public class JEIPanel extends PluginPanel {
             thread.setDaemon(true);
             return thread;
         };
+    }
+
+    private void populateSpawns(List<GroundSpawn> spawns) {
+        if (spawnsSection == null) {
+            return;
+        }
+        spawnsContent.removeAll();
+        if (spawns == null || spawns.isEmpty()) {
+            spawnsSection.setVisible(false);
+            return;
+        }
+        spawnsSection.setTitle("Ground spawns (" + spawns.size() + ")");
+        spawnsSection.setVisible(true);
+        if (!spawnsSection.isExpanded()) {
+            return;
+        }
+        spawnsContent.add(closestControl(DetailLayout.SPAWNS));
+        spawnsContent.add(Box.createRigidArea(new Dimension(0, 4)));
+        for (GroundSpawn spawn : spawns) {
+            if (spawn == null) {
+                continue;
+            }
+            spawnsContent.add(spawnRow(spawn));
+            spawnsContent.add(Box.createRigidArea(new Dimension(0, 4)));
+        }
+    }
+
+    private JPanel spawnRow(GroundSpawn spawn) {
+        JPanel row = verticalBox();
+        row.setOpaque(false);
+        StringBuilder text = new StringBuilder(spawn.location);
+        if (spawn.count != null) {
+            text.append(" x").append(spawn.count.intValue());
+        }
+        if (Boolean.TRUE.equals(spawn.members)) {
+            text.append(" (members)");
+        } else if (Boolean.FALSE.equals(spawn.members)) {
+            text.append(" (free)");
+        }
+        row.add(plainLabel(text.toString(), "small", Color.WHITE));
+        if (spawn.hasCoordinates()) {
+            WrappingLabel map = ShopRows.mapLink(style);
+            List<MapPins.Pin> pins = Collections.singletonList(
+                new MapPins.Pin(spawn.x.intValue(), spawn.y.intValue(), spawn.plane));
+            String title = spawn.location;
+            map.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent event) {
+                    if (event.getButton() == MouseEvent.BUTTON1) {
+                        showKnownOnMap(title, pins, map);
+                    }
+                }
+            });
+            row.add(map);
+        }
+        return row;
+    }
+
+    private void showKnownOnMap(String title, List<MapPins.Pin> pins, WrappingLabel label) {
+        if (pinnedMapLabel != null && pinnedMapLabel != label && showsPinned(pinnedMapLabel)) {
+            pinnedMapLabel.setHtml(ShopRows.MAP_LINK);
+        }
+        pinnedMapLabel = label;
+        if (label != null) {
+            label.setHtml(ShopRows.MAP_PINNED);
+        }
+        if (mapMarkers == null) {
+            return;
+        }
+        mapMarkers.showKnown(title, pins, status -> {
+            if ("pinned".equals(status) && pinnedMapLabel != label) {
+                return;
+            }
+            applyMapStatus(label, status);
+            if (label == pinnedMapLabel && !"pinned".equals(status)) {
+                pinnedMapLabel = null;
+            }
+        });
+    }
+
+    private JPanel closestControl(String kind) {
+        JPanel box = verticalBox();
+        box.setOpaque(false);
+        WrappingLabel closest = goldAction("Closest", ClosestGuide.TOOLTIP);
+        WrappingLabel clear = goldAction("Clear", "Remove the hint arrow, path, and map pin.");
+        WrappingLabel note = new WrappingLabel();
+        if (style != null) {
+            style.apply(note, "small");
+        }
+        note.setForeground(MUTED);
+        note.setAlignmentX(LEFT_ALIGNMENT);
+        note.setVisible(false);
+        note.setToolTipText(ClosestGuide.TOOLTIP);
+        closestNotes.add(note);
+        closest.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                if (event.getButton() == MouseEvent.BUTTON1) {
+                    chooseClosest(kind, note);
+                }
+            }
+        });
+        clear.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent event) {
+                if (event.getButton() == MouseEvent.BUTTON1) {
+                    clearClosestMark();
+                }
+            }
+        });
+        box.add(closest);
+        box.add(clear);
+        box.add(note);
+        return box;
+    }
+
+    private WrappingLabel goldAction(String text, String tooltip) {
+        WrappingLabel label = new WrappingLabel();
+        if (style != null) {
+            style.apply(label, "small");
+        }
+        label.setForeground(ShopRows.MAP_ACTION);
+        label.setHtml(escape(text));
+        label.setToolTipText(tooltip);
+        label.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        label.setAlignmentX(LEFT_ALIGNMENT);
+        return label;
+    }
+
+    private void chooseClosest(String kind, WrappingLabel note) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> chooseClosest(kind, note));
+            return;
+        }
+        if (shownDetails == null || closestGuide == null || clientThread == null) {
+            return;
+        }
+        List<SourcePlace> places = placesFor(kind);
+        int margin = config == null ? 10 : config.closestCombatMargin();
+        ClosestAction action = config == null || config.closestAction() == null
+            ? ClosestAction.HIGHLIGHT
+            : config.closestAction();
+        ItemRequirements requirements = shownDetails.requirements == null
+            ? ItemRequirements.NONE
+            : shownDetails.requirements;
+        Map<String, String> index = progress == null
+            ? Collections.<String, String>emptyMap()
+            : progress.questIndex();
+        int gen = detailGeneration.get();
+        clientThread.invokeLater(() -> {
+            PlayerFacts facts = closestGuide.readFacts();
+            ClosestPick pick = ClosestPicker.pick(
+                places,
+                facts,
+                margin,
+                requirements.skills,
+                requirements.quests,
+                index
+            );
+            SwingUtilities.invokeLater(() -> {
+                if (closed || gen != detailGeneration.get()) {
+                    return;
+                }
+                applyClosest(pick, action, note);
+            });
+        });
+    }
+
+    private void applyClosest(ClosestPick pick, ClosestAction action, WrappingLabel note) {
+        if (pick == null || !pick.found()) {
+            showClosestNote(note, pick == null ? ClosestPicker.NO_MATCH : pick.message);
+            return;
+        }
+        String extra = "";
+        if (closestGuide != null && pick.place.x != null && pick.place.y != null) {
+            extra = closestGuide.guide(
+                action,
+                new WorldPoint(pick.place.x.intValue(), pick.place.y.intValue(), pick.place.plane),
+                pick.place.label
+            );
+        }
+        String message = pick.message == null ? "" : pick.message;
+        if (extra != null && !extra.isEmpty()) {
+            message = message.isEmpty() ? extra : message + " " + extra;
+        }
+        showClosestNote(note, message);
+    }
+
+    private void showClosestNote(WrappingLabel note, String message) {
+        if (note == null) {
+            return;
+        }
+        String text = message == null ? "" : message;
+        setWrap(note, text);
+        if (text.contains("Shortest Path is not")) {
+            note.setToolTipText(text);
+        } else {
+            note.setToolTipText(ClosestGuide.TOOLTIP);
+        }
+        note.setVisible(!text.isEmpty());
+        if (note.getParent() != null) {
+            note.getParent().revalidate();
+        }
+    }
+
+    private void clearClosestMark() {
+        if (closestGuide != null) {
+            closestGuide.clear();
+        }
+        if (mapMarkers != null) {
+            mapMarkers.clear();
+        }
+    }
+
+    private void hideClosestNotes() {
+        for (WrappingLabel note : closestNotes) {
+            if (note != null) {
+                note.setVisible(false);
+            }
+        }
+    }
+
+    private List<SourcePlace> placesFor(String kind) {
+        if (DetailLayout.SHOPS.equals(kind)) {
+            return shopPlaces();
+        }
+        if (DetailLayout.DROPS.equals(kind)) {
+            return dropPlaces();
+        }
+        if (DetailLayout.SPAWNS.equals(kind)) {
+            return spawnPlaces();
+        }
+        return Collections.emptyList();
+    }
+
+    private List<SourcePlace> shopPlaces() {
+        List<SourcePlace> places = new ArrayList<>();
+        if (shownDetails == null) {
+            return places;
+        }
+        for (ShopEntry shop : visibleShops(shownDetails.shops)) {
+            List<MapPins.Pin> pins = mapMarkers == null
+                ? Collections.<MapPins.Pin>emptyList()
+                : mapMarkers.remembered(shop.shopName);
+            if (pins.isEmpty()) {
+                places.add(new SourcePlace(shop.shopName, null, null, 0, shop.members, null, "", 0, ""));
+                continue;
+            }
+            for (MapPins.Pin pin : pins) {
+                places.add(new SourcePlace(shop.shopName, pin.x, pin.y, pin.plane, shop.members, null, "", 0, ""));
+            }
+        }
+        return places;
+    }
+
+    private List<SourcePlace> dropPlaces() {
+        List<SourcePlace> places = new ArrayList<>();
+        if (shownDetails == null) {
+            return places;
+        }
+        for (DropEntry drop : DropMerger.merge(shownDetails.drops)) {
+            if (drop == null || drop.getSource() == null) {
+                continue;
+            }
+            LocationView view = locationViews.get(monsterKey(drop.getSource()));
+            MonsterInfo info = view == null || view.info == null ? null : view.info.orElse(null);
+            Integer combat = combatOf(drop, info);
+            String skill = skillKind(drop);
+            int skillLevel = skill.isEmpty() ? 0 : maxNumber(drop.getLevel());
+            List<MapPins.Pin> pins = info == null || info.pins == null
+                ? Collections.<MapPins.Pin>emptyList()
+                : info.pins;
+            if (pins.isEmpty()) {
+                places.add(new SourcePlace(drop.getSource(), null, null, 0, null, combat, skill, skillLevel, ""));
+                continue;
+            }
+            for (MapPins.Pin pin : pins) {
+                places.add(new SourcePlace(drop.getSource(), pin.x, pin.y, pin.plane, null, combat, skill, skillLevel, ""));
+            }
+        }
+        return places;
+    }
+
+    private List<SourcePlace> spawnPlaces() {
+        List<SourcePlace> places = new ArrayList<>();
+        if (shownDetails == null || shownDetails.spawns == null) {
+            return places;
+        }
+        for (GroundSpawn spawn : shownDetails.spawns) {
+            if (spawn == null) {
+                continue;
+            }
+            places.add(new SourcePlace(
+                spawn.location,
+                spawn.x,
+                spawn.y,
+                spawn.plane,
+                spawn.members,
+                null,
+                "",
+                0,
+                ""
+            ));
+        }
+        return places;
+    }
+
+    private static Integer combatOf(DropEntry drop, MonsterInfo info) {
+        if (info != null && info.combatLevel > 0) {
+            return Integer.valueOf(info.combatLevel);
+        }
+        String kind = drop.getLevelKind();
+        String lower = kind == null ? "" : kind.trim().toLowerCase(Locale.ROOT);
+        if (!lower.isEmpty() && !lower.equals("combat") && !lower.equals("blank")) {
+            return null;
+        }
+        int level = maxNumber(drop.getLevel());
+        return level > 0 ? Integer.valueOf(level) : null;
+    }
+
+    private static String skillKind(DropEntry drop) {
+        String kind = drop.getLevelKind();
+        if (kind == null) {
+            return "";
+        }
+        String lower = kind.trim().toLowerCase(Locale.ROOT);
+        if (lower.isEmpty() || lower.equals("combat") || lower.equals("reward") || lower.equals("blank")) {
+            return "";
+        }
+        return kind.trim();
+    }
+
+    private static int maxNumber(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        int best = 0;
+        int current = 0;
+        boolean inNumber = false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '0' && c <= '9') {
+                inNumber = true;
+                current = current * 10 + (c - '0');
+            } else if (inNumber) {
+                best = Math.max(best, current);
+                current = 0;
+                inNumber = false;
+            }
+        }
+        if (inNumber) {
+            best = Math.max(best, current);
+        }
+        return best;
     }
 
     /** Parsed monster locations for the open item. Expanding a row reads this and does not fetch again. */
